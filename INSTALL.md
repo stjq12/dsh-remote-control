@@ -1,6 +1,8 @@
 # 安装
 
-这个包不需要编译，运行时依赖由 DSH profile 解析。
+这个包不需要编译，运行时依赖由 DSH profile 解析。需要 Node.js 24.9 或更高；DSH 0.2.3-alpha.3 自身要求 Node 24.22.3。
+
+已测试的 DSH 版本见 [COMPATIBILITY.md](./COMPATIBILITY.md)。
 
 ## 从 GitHub 安装
 

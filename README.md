@@ -24,6 +24,8 @@ github:stjq12/dsh-remote-control
 
 在 **DSH → 插件 → 添加插件** 输入 GitHub 地址，或使用本地绝对路径。Host 侧代码只在 DSH 启动时加载；替换后需完全退出并重新启动 DSH。
 
+兼容版本与已知边界见 [COMPATIBILITY.md](./COMPATIBILITY.md)。两台机器的验收步骤见 [TWO-MACHINE-TEST.md](./TWO-MACHINE-TEST.md)。
+
 ## 快速开始
 
 1. **被控制端 — 本机页。** 选择本机已有的 IP 和 1024 以上端口，打开开关，复制 token。

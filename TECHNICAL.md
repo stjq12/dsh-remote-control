@@ -1,6 +1,8 @@
 # dsh-remote-control 技术说明
 
 本文件记录插件的实现原理、已验证的能力边界，以及**尚未解决的部分及其根因**。
+
+当前 DSH 兼容范围、测试矩阵和 0.2.3 迁移点见 [COMPATIBILITY.md](./COMPATIBILITY.md)。
 目的是让后来的人（或未来的我）不必重新摸索一遍。
 
 ---
@@ -455,3 +457,17 @@ relay 可能按 DSH webServer 协议使用 `https/wss`，但那是页面到本�
   业务错误 `remote-control/too-large`。
 - **兼容性**：Host 未声明 `length` 时仍走旧的 chunk 列表 + `Buffer.concat` 回退；
   旧 Host/新 A、新 Host/旧 A 均可继续工作。
+
+---
+
+## DSH 0.2.3 compatibility layer
+
+DSH `0.2.3` changed the Host security and client-loading surfaces without changing the bridge protocol.
+
+- **Launch credential.** Newer Connection exposes the process credential through the one-shot `webserver/entry-url` event, not `connection.authenticatedUrl`. The listener is registered directly (not inside a deferred effect), uses `global: true`, and reads the shared entry array in a microtask after synchronous dispatch so a token provider registering later in the same event is included. Older releases still use `connection.authenticatedUrl`.
+- **Route admission.** Newer WebServer defaults routes to `required`. Plugin routes are registered as `anonymous` and authenticate in their handlers with the owner Cookie or the per-process page capability. This avoids rejecting the desktop shell before the existing capability check runs.
+- **Local peer.** After the page capability has been accepted, the local HTTP relay prefers `connection.browserPeer` on releases that expose it instead of requiring a browser Cookie. The legacy loopback relay with the launch credential remains as fallback.
+- **Client.** The Client bundle continues to use the shared React module, existing slots and the inline dialog stylesheet. React 19 and the dynamic `ui-slots`/`ui-primitives`/`ui-dockkit` rows load it without a client-specific migration; the plugin does not read `uiSession.sessionStatus`.
+- **Unchanged.** The bridge remains plaintext `ws://` plus a bearer token; WebSocket compression and DSH's built-in remote-login are separate features.
+
+The cross-version test and reproduction steps are in [COMPATIBILITY.md](./COMPATIBILITY.md). Unit tests cover entry-token extraction and route admission policy.

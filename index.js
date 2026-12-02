@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadState, saveState, sectionView } from './lib/state.js'
 import { normalizeFileRead, normalizeServiceDuration } from './lib/file-policy.js'
+import { launchTokenFromEntries, withPluginRouteAuth } from './lib/compat.js'
 
 const PACKAGE_VERSION = (() => {
   try {
@@ -41,6 +42,26 @@ export const inject = ['webServer', 'typertGateway', 'connection']
  * @param {object} [config] - resolved plugin config (`clientMarker`, `requestTimeoutMs`, `bridge`).
  */
 export async function apply(ctx, config) {
+  // Register before the first await: WebApp announces its entry URL once during
+  // startup, and an async plugin import/state read can easily miss that event.
+  const launchToken = { value: undefined }
+  if (typeof ctx.on === 'function') {
+    // A direct registration is immediate. Wrapping it in ctx.effect can defer
+    // the hook until after this async apply settles, which is too late for a
+    // one-shot startup event.
+    ctx.on('webserver/entry-url', (_baseUrl, entries) => {
+      // Listener order is not ours to control: the token provider may append its
+      // entry after this callback. Read the shared array once the synchronous
+      // dispatch has completed, not while it is still being filled.
+      queueMicrotask(() => {
+        const token = launchTokenFromEntries(entries)
+        if (token !== undefined) {
+          launchToken.value = token
+          if (process.env.DSH_REMOTE_CONTROL_TRACE === '1') process.stderr.write('remote-control: captured launch token from webserver/entry-url\n')
+        }
+      })
+    }, { global: true })
+  }
   const { createBridgeProxy, normalizeAddress, normalizeToken } = await import('./bridge.js')
   const file = settingsFile(ctx)
   // One record drives both halves; the proxy's setting is the `remote` section of
@@ -117,6 +138,7 @@ export async function apply(ctx, config) {
       if (preset !== undefined && typeof live.token === 'string' && live.token !== '') preset.token = live.token
       return saveState(file, state)
     },
+    launchToken: () => launchToken.value,
   })
   ctx.provide('bridgeProxy', proxy)
   // The routes must exist when this context finishes loading; `webServer.register`
@@ -125,7 +147,10 @@ export async function apply(ctx, config) {
   installPageHook(server, ctx, socketSecret, clientMarker)
   for (const route of proxy.routes()) {
     const register = route.kind === 'upgrade' ? server.registerUpgrade.bind(server) : server.register.bind(server)
-    const dispose = register(route)
+    // WebServer defaults routes to `required`; the plugin has its own Cookie or
+    // page-capability check. Explicit anonymous admission preserves the desktop
+    // shell path while the handler remains the authority.
+    const dispose = register(withPluginRouteAuth(route))
     ctx.effect(() => (typeof dispose === 'function' ? dispose : () => {}), `remote-control: ${route.path} route`)
   }
   const transportNow = proxy.snapshot()
@@ -889,7 +914,7 @@ function installStateRoutes(ctx, {
   }
 
   ctx.effect(
-    () => server.register({ kind: 'prefix', path: `${basePath}/state`, handler: handle }),
+    () => server.register({ kind: 'prefix', path: `${basePath}/state`, handler: handle, auth: 'anonymous' }),
     'remote-control: state routes',
   )
 }

@@ -1,6 +1,6 @@
 {
   "name": "@stjq12/dsh-remote-control",
-  "version": "0.2.9",
+  "version": "0.3.0",
   "description": "在原生界面中，使用另一台电脑的DeepSeek Harness实例，控件和功能保留完整。",
   "type": "module",
   "main": "index.js",
@@ -13,7 +13,7 @@
   ],
   "engines": {
     "dsh": ">=0.2.1-rc.4 <0.3.0",
-    "node": ">=22"
+    "node": ">=24.9.0"
   },
   "exports": {
     ".": "./index.js",
@@ -39,11 +39,16 @@
     "lib/frames.js",
     "lib/paths.js",
     "lib/file-policy.js",
+    "lib/compat.js",
     "assets",
     "LICENSE",
     "README.md",
     "README.en.md",
-    "locale"
+    "locale",
+    "COMPATIBILITY.md",
+    "CHANGELOG.md",
+    "TEST-REPORT.md",
+    "TWO-MACHINE-TEST.md"
   ],
   "dsh": {
     "displayName": "Remote Control",
@@ -68,5 +73,8 @@
   "bugs": {
     "url": "https://github.com/stjq12/dsh-remote-control/issues"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test"
+  }
 }

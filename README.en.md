@@ -24,6 +24,8 @@ github:stjq12/dsh-remote-control
 
 In DSH, open **Plugins → Add plugin** and enter the GitHub spec, or use this checkout's absolute path. Host-side code loads only when DSH starts; fully quit and restart DSH after replacing it.
 
+See [COMPATIBILITY.md](./COMPATIBILITY.md) for tested DSH releases and boundaries, and [TWO-MACHINE-TEST.md](./TWO-MACHINE-TEST.md) for the acceptance tests.
+
 ## Quick start
 
 1. **Controlled machine — Local.** Choose an IP this machine already has and a port at 1024 or higher. Turn the switch on, then copy the token.

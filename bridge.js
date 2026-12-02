@@ -159,12 +159,23 @@ export function normalizeToken(raw) {
 /**
  * Build the plugin-owned transport.
  * @param {import('@deepseek-ai/cordis').Context} ctx - owning Host context.
- * @param {{ clientMarker?: string, requestTimeoutMs?: number, initial?: { enabled: boolean, address: string, token: string }, persist?: (setting: { enabled: boolean, address: string, token: string }) => Promise<void> }} options - transport options.
+ * @param {{ clientMarker?: string, requestTimeoutMs?: number, initial?: { enabled: boolean, address: string, token: string }, persist?: (setting: { enabled: boolean, address: string, token: string }) => Promise<void>, launchToken?: () => string | undefined }} options - transport options.
  * @returns {object} the `bridgeProxy` service object.
  */
 export function createBridgeProxy(ctx, options = {}) {
   const clientMarker = options.clientMarker ?? '/remote-control'
   const requestTimeoutMs = options.requestTimeoutMs ?? 30_000
+  /** Newer DSH releases publish the launch credential through webserver/entry-url. */
+  const readLaunchToken = () => {
+    if (typeof options.launchToken === 'function') {
+      try {
+        const captured = options.launchToken()
+        if (typeof captured === 'string' && captured !== '') return captured
+      } catch {}
+    }
+    // Older releases expose the same process credential through Connection.
+    return safeLaunchToken(ctx)
+  }
   /** Per-process secret required on the page's marker WebSocket upgrade. */
   const socketSecret = typeof options.socketSecret === 'string' ? options.socketSecret : ''
   /** Owner/Cookie or per-process page capability for every plugin-route request. */
@@ -187,7 +198,7 @@ export function createBridgeProxy(ctx, options = {}) {
     const loopback = port <= 0
     return {
       localUrl: loopback ? undefined : `${protocol}//${host.includes(':') ? `[${host}]` : host}:${port}`,
-      launchToken: safeLaunchToken(ctx),
+      launchToken: readLaunchToken(),
     }
   }
 
@@ -371,7 +382,7 @@ export function createBridgeProxy(ctx, options = {}) {
       sendJson(res, 404, { ok: false, error: 'not found' })
       return
     }
-    await relayHttp(req, res, url)
+    await relayHttp(req, res, url, auth)
   }
 
   /**
@@ -455,7 +466,7 @@ export function createBridgeProxy(ctx, options = {}) {
   const noteBridgeFailure = () => { bridgeFailures += 1 }
   const noteBridgeSuccess = () => { if (bridgeFailures !== 0) bridgeFailures = 0 }
 
-  async function relayHttp(req, res, url) {
+  async function relayHttp(req, res, url, auth) {
     const route = clientRoute(req)
     const routePath = `/api/${url.pathname.slice(`${clientMarker}/api/`.length)}`
     if (route === undefined) {
@@ -463,7 +474,7 @@ export function createBridgeProxy(ctx, options = {}) {
       return
     }
     if (route.target === '') {
-      relayLocal(req, res, routePath)
+      relayLocal(req, res, routePath, auth)
       return
     }
     // Raw-byte routes are HTTP endpoints on the other machine, not RPC methods: the
@@ -492,7 +503,7 @@ export function createBridgeProxy(ctx, options = {}) {
         return
       }
       if (isLocalPreference('settings', peeked)) {
-        relayLocal(req, res, routePath)
+        relayLocal(req, res, routePath, auth)
         return
       }
     }
@@ -1156,11 +1167,11 @@ export function createBridgeProxy(ctx, options = {}) {
    * @param {import('node:http').ServerResponse} res - response.
    * @param {string} routePath - `/api/...` path the bridge routes expect.
    */
-  function relayLocal(req, res, routePath) {
+  function relayLocal(req, res, routePath, auth) {
     const connection = ctx.get('connection')
     const shared = localShared(connection)
     if (shared !== undefined) {
-      relayLocalShared(req, res, routePath, connection, shared)
+      relayLocalShared(req, res, routePath, connection, shared, auth)
       return
     }
     void relayLocalLoopback(req, res, routePath)
@@ -1174,9 +1185,21 @@ export function createBridgeProxy(ctx, options = {}) {
    * @param {object} connection - Host Connection service.
    * @param {object} shared - `createSharedFetchHandler('/api')` result.
    */
-  async function relayLocalShared(req, res, routePath, connection, shared) {
-    const admission = connection.admit(req)
-    if ('rejection' in admission) {
+  async function relayLocalShared(req, res, routePath, connection, shared, auth) {
+    let admission
+    try {
+      admission = connection.admit(req)
+    } catch {
+      admission = undefined
+    }
+    // A desktop page authenticates with the per-process page capability, not a
+    // browser Cookie. Newer Connection releases expose the owner Peer directly;
+    // use it only after the route already accepted that capability.
+    let peer = admission !== undefined && !('rejection' in admission) ? admission.peer : undefined
+    if (peer === undefined && auth?.ok === true && auth.via === 'capability' && connection.browserPeer !== undefined) {
+      peer = connection.browserPeer
+    }
+    if (peer === undefined && admission !== undefined && 'rejection' in admission) {
       // A desktop page may have the page capability but no DSH browser Cookie.
       // Its local-mode requests still need the Host's own API; the loopback hop
       // carries this process's launch credential.
@@ -1186,6 +1209,11 @@ export function createBridgeProxy(ctx, options = {}) {
       }
       res.writeHead(admission.rejection)
       res.end('forbidden')
+      return
+    }
+    if (peer === undefined) {
+      // No peer and no admission: preserve the historical last-resort relay.
+      void relayLocalLoopback(req, res, routePath)
       return
     }
     const base = defaults()
@@ -1209,7 +1237,7 @@ export function createBridgeProxy(ctx, options = {}) {
         method: req.method ?? 'GET',
         headers,
         body,
-      }), admission.peer)
+      }), peer)
     } catch (error) {
       sendJson(res, 500, { ok: false, error: `the local Host failed to answer: ${String(error)}` })
       return
