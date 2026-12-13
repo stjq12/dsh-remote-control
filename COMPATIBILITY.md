@@ -4,10 +4,13 @@
 
 | DSH | Node | Plugin | Status |
 |---|---|---|---|
-| `0.2.2-rc.5` | 24.9+ | `0.3.0` | Smoke-tested: Host loads and card opens; legacy launch-token fallback retained |
+| `0.2.2-rc.5` | 24.9+ | `0.3.1` | Smoke-tested: Host loads and card opens; legacy launch-token fallback retained |
 | `0.2.3-alpha.3` | 24.22.3+ | `0.3.0` | Tested: Host loads, card opens, local/remote switches, right sidebar, startup launch-token capture |
+| `0.3.0-rc.1` | 24.22.3+ | `0.3.1` | Smoke-tested: Host load, card, local bridge, remote page |
 
 `0.2.3-alpha.1` and `alpha.2` are also inside the manifest range. `alpha.2` mainly raises the Node floor; `alpha.3` adds React 19 and client-package loading changes.
+
+The `0.3.0-rc.1` engine range is now `<0.4.0`; the previous `<0.3.0` would reject the final 0.3.0 release. A stable 0.3.0 test remains required before calling it fully supported.
 
 ## What changed in DSH 0.2.3
 

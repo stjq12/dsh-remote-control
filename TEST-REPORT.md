@@ -1,6 +1,6 @@
 # Local end-to-end test report
 
-Date: 2026-12-01  
+Date: 2026-12-13  
 Plugin: `@stjq12/dsh-remote-control@0.3.0`
 
 ## Environment
@@ -65,3 +65,17 @@ These require a real model account, a live conversation, or a controlled file sc
 - installing through the plugin market from a clean machine.
 
 The remote screenshot test already exercised the remote page and right sidebar/file tree separately, but those results are not counted as local-only checks here.
+
+
+## DSH 0.3.0-rc.1 verification
+
+Environment: DSH `0.3.0-rc.1`, isolated profiles, plugin candidate `0.3.1`.
+
+- Host started without a plugin compatibility warning.
+- Sidebar row and plugin card appeared; card reported `v0.3.1`.
+- Local switch enabled and reported a listening bridge.
+- Remote page opened with the native DSH shell and the sidebar status dot.
+- - `engines.dsh` range was widened to `>=0.2.1-rc.4 <0.4.0`; the running rc.1 was accepted by DSH.
+- Stable DSH `0.3.0` is not yet published in the package registry, so a stable-version test is still pending.
+
+This is a smoke/regression pass, not a full two-machine acceptance run.

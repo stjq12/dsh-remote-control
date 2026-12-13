@@ -1,6 +1,6 @@
 {
   "name": "@stjq12/dsh-remote-control",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "在原生界面中，使用另一台电脑的DeepSeek Harness实例，控件和功能保留完整。",
   "type": "module",
   "main": "index.js",
@@ -12,7 +12,7 @@
     "remote-desktop"
   ],
   "engines": {
-    "dsh": ">=0.2.1-rc.4 <0.3.0",
+    "dsh": ">=0.2.1-rc.4 <0.4.0",
     "node": ">=24.9.0"
   },
   "exports": {
