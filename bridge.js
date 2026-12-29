@@ -2717,7 +2717,7 @@ const PROJECTION_CONCURRENCY = (() => {
  * @param {string} [endpointKey] - explicit endpoint key (dotted Client endpoints).
  * @returns {object} argument object the bridge expects.
  */
-function adapterArgs(namespace, method, args, endpointKey) {
+export function adapterArgs(namespace, method, args, endpointKey) {
   if (args === null || typeof args !== 'object' || Array.isArray(args)) return {}
   const endpoint = endpointKey ?? `${namespace}/${method}`
   const special = SPECIAL_ARGS[endpoint]
@@ -2921,15 +2921,27 @@ const SPECIAL_ARGS = {
   // account panel reads them.
   'account/watch': () => ({}),
   'productAnalytics/watchPolicy': () => ({}),
-  'job/list': (args) => ({ request: args.request ?? {} }),
+  // Newer hosts scope the job feed to its session, including dotted stream names.
+  'job/list': jobListRequest,
+  'job.list': jobListRequest,
   'job/follow': (args) => ({ request: args.request ?? args }),
   'settings/update': (args) => pickArgs(args, ['ns', 'patch', 'expectedRevision']),
   'settings/mutate': (args) => pickArgs(args, ['ns', 'ops']),
   'settings/replace': (args) => pickArgs(args, ['ns', 'section', 'expectedRevision']),
   'settings/openSettingsDocument': (args) => pickArgs(args, ['ns', 'section', 'expectedRevision']),
   'workspace/create': (args) => ({ request: args.request ?? { path: args.path } }),
+  // DSH 0.4 accepts a single request. Keep the directory order and explicitly
+  // supplied empty lists. Let the receiving gateway validate resource shapes.
+  'workspace/checkResources': (args) => ({ request: args.request ?? pickArgs(args, ['resources']) }),
+  'workspace/updateEnvironment': (args) => ({
+    request: args.request ?? pickArgs(args, ['environmentId', 'resources']),
+  }),
   'workspace/rename': (args) => ({ request: args.request ?? { workspaceId: args.workspaceId, title: args.title } }),
   'workspace/delete': (args) => ({ request: args.request ?? { workspaceId: args.workspaceId } }),
+}
+
+function jobListRequest(args) {
+  return { request: args.request ?? pickArgs(args, ['sessionId']) }
 }
 
 /**
